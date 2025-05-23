@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Briefcase,
   Users,
-  User,
   Menu,
   Home,
   LogOut
@@ -19,22 +18,40 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
-
-import { useSession, signOut } from "next-auth/react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 
 export const Navbar = () => {
-  const { data: session, status } = useSession();
   const router = useRouter();
-  const [notificationsCount, setNotificationsCount] = useState(3); // Mock notification count
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userData, setUserData] = useState<any>(null);
+  const [notificationsCount, setNotificationsCount] = useState(3);
 
-  const handleSignOut = async () => {
-    await signOut({ redirect: false });
+  useEffect(() => {
+    const token = localStorage.getItem('access_token');
+    setIsAuthenticated(!!token);
+    
+    if (token) {
+      fetch('http://127.0.0.1:8000/api/profiles/me/', {
+        headers: {
+          'Authorization': `Token ${token}`,
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+      })
+      .then(response => response.json())
+      .then(data => setUserData(data))
+      .catch(error => console.error('Error fetching user data:', error));
+    }
+  }, []);
+
+  const handleSignOut = () => {
+    localStorage.removeItem('access_token');
+    setIsAuthenticated(false);
+    setUserData(null);
     router.push("/");
     router.refresh();
   };
@@ -59,7 +76,7 @@ export const Navbar = () => {
         </div>
 
         <div className="flex items-center gap-1 md:gap-4">
-          {status === "authenticated" ? (
+          {isAuthenticated ? (
             <>
               <div className="hidden md:flex items-center gap-1">
                 <Link href="/">
@@ -99,18 +116,18 @@ export const Navbar = () => {
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 border">
                       <div className="w-full h-full flex items-center justify-center rounded-full bg-primary text-white font-bold text-sm">
-                        {session.user?.name?.split(' ').map((n: string) => n[0]).join('') || 'U'}
+                        {userData ? `${userData.first_name.charAt(0)}${userData.last_name.charAt(0)}` : 'U'}
                       </div>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <div className="flex items-center gap-2 p-2">
                       <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white font-bold text-sm">
-                        {session.user?.name?.split(' ').map((n: string) => n[0]).join('') || 'U'}
+                        {userData ? `${userData.first_name.charAt(0)}${userData.last_name.charAt(0)}` : 'U'}
                       </div>
                       <div>
-                        <p className="font-medium">{session.user?.name}</p>
-                        <p className="text-xs text-muted-foreground">{session.user?.email}</p>
+                        <p className="font-medium">{userData ? `${userData.first_name} ${userData.last_name}` : 'User'}</p>
+                        <p className="text-xs text-muted-foreground">{userData?.email || ''}</p>
                       </div>
                     </div>
                     <DropdownMenuSeparator />
@@ -151,7 +168,7 @@ export const Navbar = () => {
                 <DropdownMenuItem asChild>
                   <Link href="/">Home</Link>
                 </DropdownMenuItem>
-                {status === "authenticated" ? (
+                {isAuthenticated ? (
                   <>
                     <DropdownMenuItem asChild>
                       <Link href="/network">My Network</Link>

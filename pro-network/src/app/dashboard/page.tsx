@@ -35,39 +35,51 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const fetchUserData = async () => {
-      const token = localStorage.getItem('access_token');
-      if (!token) {
-        router.push('/auth/signin');
-        toast({
-          title: "Authentication required",
-          description: "Please sign in to access the dashboard",
-          variant: "destructive",
-        });
-        return;
-      }
-
       try {
-        const response = await fetch('http://127.0.0.1:8000/api/users/me/', {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+          router.push('/auth/signin');
+          toast({
+            title: "Authentication required",
+            description: "Please sign in to access the dashboard",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        const fetchResponse = await fetch('http://127.0.0.1:8000/api/profiles/me/', {
+          method: 'GET',
           headers: {
             'Authorization': `Token ${token}`,
             'Accept': 'application/json',
+            'Content-Type': 'application/json',
           },
+          credentials: 'include',
         });
 
-        if (!response.ok) {
-          const text = await response.text();
-          console.error('Server response:', text);
-          throw new Error('Failed to fetch user data');
+        if (fetchResponse.status === 401) {
+          // Token is invalid or expired
+          localStorage.removeItem('access_token');
+          router.push('/auth/signin');
+          toast({
+            title: "Session expired",
+            description: "Please sign in again",
+            variant: "destructive",
+          });
+          return;
         }
 
-        const data = await response.json();
-        console.log('User data:', data);
+        if (!fetchResponse.ok) {
+          throw new Error(`Failed to fetch user data: ${fetchResponse.status} ${fetchResponse.statusText}`);
+        }
+
+        const data = await fetchResponse.json();
         setUserData(data);
       } catch (error) {
         console.error('Error fetching user data:', error);
         toast({
           title: "Error",
-          description: "Failed to load user data",
+          description: "Failed to load user data. Please try again later.",
           variant: "destructive",
         });
       } finally {
